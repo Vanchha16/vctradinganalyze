@@ -15,6 +15,7 @@ from app.api.v1.routes import (
     market_data,
     market_regime,
     metrics,
+    money_journal,
     news,
     risk_management,
     signals,
@@ -103,3 +104,7 @@ api_router.include_router(signals.router)
 api_router.include_router(ea.router)
 api_router.include_router(telegram.router)
 api_router.include_router(watchlists.router)
+#: ADR-175 - the operator's own money record. Authenticated per handler
+#: via `get_current_user` and scoped to the caller inside the service, so
+#: no router-level gate is needed here.
+api_router.include_router(money_journal.router)

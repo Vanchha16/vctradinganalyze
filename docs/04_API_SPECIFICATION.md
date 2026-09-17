@@ -1108,6 +1108,46 @@ Remove asset.
 
 ---
 
+# Money Journal
+
+ADR-175. The operator's own money-management record. Every route is
+authenticated and scoped to the calling user - a row owned by someone
+else returns 404, never 403.
+
+GET /money/journal?start_date=&end_date=
+
+Days in the range, each with its trades and its rollup
+(`trades_pl`, `net_change`, computed `balance`, and `variance` against
+the operator's own `closing_balance`), plus range totals. Balances are
+computed at read time, never stored. Defaults to the last 90 days.
+`anchored: false` means no `opening_balance` exists at or before the
+range, so the running balance starts from zero and must not be presented
+as an account balance.
+
+---
+
+POST /money/days
+
+PUT /money/days/{id}
+
+DELETE /money/days/{id}
+
+One row per calendar date; a second row for a date already recorded is a
+409, not a duplicate.
+
+---
+
+POST /money/trades
+
+PUT /money/trades/{id}
+
+DELETE /money/trades/{id}
+
+A trade carries its own `trade_date` and is joined to its day at read
+time. Deleting a day never deletes its trades.
+
+---
+
 # Notifications
 
 GET /notifications

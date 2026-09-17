@@ -25,6 +25,7 @@ from app.models.enums import (
     UserRole,
 )
 from app.models.indicator_result import IndicatorResult
+from app.models.money_entry import MoneyDayEntry, MoneyTradeEntry
 from app.models.news_article import NewsArticle
 from app.models.news_sentiment import NewsSentiment
 from app.models.news_source import NewsSource
@@ -55,6 +56,8 @@ __all__ = [
     "EconomicEventStatus",
     "IndicatorResult",
     "MarketType",
+    "MoneyDayEntry",
+    "MoneyTradeEntry",
     "NewsArticle",
     "NewsCategory",
     "NewsImportance",

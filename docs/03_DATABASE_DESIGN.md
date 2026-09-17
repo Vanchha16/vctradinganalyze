@@ -763,6 +763,80 @@ updated_at
 
 ---
 
+# 15A. Money Journal
+
+Added by ADR-175, after §15, so §16-§19 keep their numbers and the
+cross-references to them elsewhere stay correct.
+
+The operator's own money-management record: one row per calendar day,
+plus the trades that made that day what it was. Hand-entered, owned by
+one user, never written by an ingestion job or an engine. Balances are
+not stored - they are computed at read time from `opening_balance`
+forward (ADR-175).
+
+Amounts are `numeric(20, 2)` (account currency), not the `numeric(20, 8)`
+used for prices and quotes.
+
+## money_day_entries
+
+At most one row per (user_id, entry_date).
+
+Fields:
+
+id
+
+user_id
+
+entry_date
+
+opening_balance (nullable - the anchor a running balance walks from)
+
+deposit
+
+withdrawal
+
+closing_balance (nullable - the operator's own broker figure, never derived)
+
+note (nullable)
+
+created_at
+
+updated_at
+
+---
+
+## money_trade_entries
+
+Carries its own `trade_date` and has no foreign key to
+`money_day_entries` - a trade may be logged on a date with no day row,
+and deleting a day row must never delete trade history (ADR-175).
+
+Fields:
+
+id
+
+user_id
+
+trade_date
+
+symbol
+
+direction (buy | sell)
+
+lot_size (nullable)
+
+risk_amount (nullable)
+
+profit_loss
+
+note (nullable)
+
+created_at
+
+updated_at
+
+---
+
 # 16. Relationships
 
 users

@@ -20,6 +20,7 @@ import {
   Terminal,
   UserRound,
   Users,
+  Wallet,
   Waves,
   type LucideIcon,
 } from "lucide-react";
@@ -71,6 +72,10 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     group: "Tools",
     items: [
+      // ADR-175 - the operator's own money record. Under Tools because it
+      // sits beside the other things you open while trading, not under
+      // Account, which is settings about the login itself.
+      { label: "Money Management", href: "/money", icon: Wallet },
       { label: "Profit Split", href: "/tools/profit-split", icon: PieChart },
       { label: "Position Size", href: "/tools/position-size", icon: Calculator },
     ],

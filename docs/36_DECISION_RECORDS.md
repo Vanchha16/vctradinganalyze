@@ -11022,6 +11022,122 @@ Alternatives Considered
 
 ---
 
+# ADR-175
+
+Title
+
+Money Journal: A Daily Money-Management Record, Owned by the User
+
+Status
+
+Accepted
+
+Context
+
+The operator trades XAUUSD by hand alongside the EA (ADR-161/ADR-162) and
+wants to write down, every single day, what their money did. Nothing in
+the product answers that today:
+
+- `signals` and `ea_execution_events` record what the *system* decided and
+  what the *EA* executed. Neither records what the operator's account was
+  actually worth, and neither sees a trade taken by hand on the phone.
+- ADR-174's `GET /admin/performance` measures whether stored signals
+  worked, in points. It deliberately excludes currency P&L because a
+  signal carries no position size or tick value. It is an evaluation of
+  the engine, not a record of the operator's balance.
+- `/tools/profit-split` and `/tools/position-size` are stateless
+  calculators. They compute and forget.
+
+So the need is a plain, user-owned ledger: a row per day, plus the trades
+that made that day what it was. This is bookkeeping, not analytics - it
+must accept numbers the system knows nothing about (a cash deposit, a
+trade taken outside the platform, a broker's swap charge).
+
+Decision
+
+**Two tables, both scoped to `user_id`, both hand-entered.**
+
+- **`money_day_entries`** - at most one row per user per calendar date
+  (`UniqueConstraint(user_id, entry_date)`), which is what "note my money
+  every single day" means literally. It carries `opening_balance`
+  (nullable), `deposit`, `withdrawal`, `closing_balance` (nullable) and a
+  free-text `note`.
+- **`money_trade_entries`** - one row per trade, carrying its own
+  `trade_date`, `symbol`, `direction`, `lot_size`, `risk_amount`,
+  `profit_loss` and `note`.
+
+**A trade references a date, not a day row.** No foreign key to
+`money_day_entries`. A trade can be logged on a date that has no day row
+yet, and deleting a day row never deletes trade history. The two are
+joined at read time by `(user_id, date)`.
+
+**Balances are computed at read time, following ADR-174's precedent** -
+no stored running total, no nightly rollup:
+
+- `trades_pl` for a day is the sum of that day's `profit_loss`.
+- `net_change` is `deposit - withdrawal + trades_pl`.
+- The running balance walks forward from the most recent
+  `opening_balance` at or before that date (the *anchor*), accumulating
+  `net_change`. With no anchor at all, the walk starts at zero and the
+  response says so via `anchored: false`, rather than presenting an
+  invented balance as fact.
+
+**`closing_balance` is the operator's own figure, never derived.** It is
+what the broker terminal actually showed. The API returns both it and the
+computed balance plus their `variance`, because the whole point of
+keeping the book is noticing when the two disagree.
+
+**Endpoints, all authenticated and owner-scoped**, under `/money`:
+`GET /money/journal` (a date range, days with their trades and totals),
+and plain create/update/delete on `/money/days` and `/money/trades`. A
+row that belongs to someone else is indistinguishable from one that does
+not exist, matching `WatchlistService`'s `_resolve_owned` guard.
+
+**Amounts are `Numeric(20, 2)`**, not the `Numeric(20, 8)` used for
+prices. This is account currency, not a quote.
+
+Consequences
+
+- The operator gets the record they asked for, and it is theirs: no
+  ingestion job, no provider, no AI call, nothing that can rewrite it.
+- Because nothing derived is stored, editing a trade from three weeks ago
+  silently corrects every balance after it. That is the correct behaviour
+  for a ledger and it costs one query over a range of at most a few
+  hundred rows.
+- Hand entry is the feature and the limit. The journal will disagree with
+  the broker whenever the operator forgets an entry; `variance` is what
+  makes that visible instead of silent.
+- One currency, unlabelled in the database and shown as USD in the UI.
+  The operator's account is USD-quoted (XAUUSD, per the current
+  single-asset scope). A multi-currency journal needs its own decision.
+- No link to `signals` or `ea_execution_events`. Tempting, and
+  deliberately excluded: a manual book that auto-populates from two
+  systems stops being a record of what the operator believes and starts
+  being a third, conflicting view of what the platform believes.
+
+Alternatives Considered
+
+- **Browser-local storage, matching the other `/tools` pages.** Rejected
+  by the operator: a money record that a cleared cache destroys, and that
+  a second device cannot see, is not a record.
+- **One table with a `kind` discriminator** (deposit/withdrawal/trade
+  rows in a single ledger). Rejected: a trade has a symbol, lot size and
+  risk that a deposit has no meaning for, so half the columns would be
+  null on every row, and the daily note would have nowhere to live.
+- **Deriving the day rollup into its own stored column.** Rejected for
+  ADR-174's reason: a second copy of a number already derivable, plus a
+  staleness window, for a volume that does not need it.
+- **Auto-importing closed trades from `ea_execution_events`.** Rejected
+  now, worth revisiting once the EA runs live for a sustained period -
+  see BACKLOG. It would need a rule for reconciling an imported row the
+  operator then edits, and that rule is the hard part, not the import.
+- **Making `closing_balance` the source of truth and inferring P&L from
+  the balance delta.** Rejected: it cannot separate a deposit from a
+  winning day, which is precisely the distinction money management is
+  about.
+
+---
+
 # Review Policy
 
 Review ADRs:

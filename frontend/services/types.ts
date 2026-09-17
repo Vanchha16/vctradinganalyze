@@ -954,3 +954,97 @@ export interface EaEventListResponse {
   limit: number;
   total: number;
 }
+
+/* ---------------- Money journal (ADR-175) ---------------- */
+
+/** Amounts arrive as strings, not numbers: the backend stores them as
+ * `Numeric(20, 2)` and Pydantic serialises `Decimal` to a string, which
+ * keeps "1000.00" exact instead of routing money through a float. Parse
+ * with `Number(...)` only at the point of display. */
+export type MoneyAmount = string;
+
+export interface MoneyDayEntryResponse {
+  id: string;
+  entry_date: string;
+  opening_balance: MoneyAmount | null;
+  deposit: MoneyAmount;
+  withdrawal: MoneyAmount;
+  closing_balance: MoneyAmount | null;
+  note: string | null;
+}
+
+export interface MoneyTradeResponse {
+  id: string;
+  trade_date: string;
+  symbol: string;
+  direction: "buy" | "sell";
+  lot_size: string | null;
+  risk_amount: MoneyAmount | null;
+  /** Signed - negative is a loss. */
+  profit_loss: MoneyAmount;
+  note: string | null;
+}
+
+/** One day of the journal, with everything the backend computed for it at
+ * read time. `id` is null for a date that has trades but no day row. */
+export interface MoneyDayResponse {
+  id: string | null;
+  entry_date: string;
+  opening_balance: MoneyAmount | null;
+  deposit: MoneyAmount;
+  withdrawal: MoneyAmount;
+  closing_balance: MoneyAmount | null;
+  note: string | null;
+  trades: MoneyTradeResponse[];
+  trades_pl: MoneyAmount;
+  net_change: MoneyAmount;
+  /** Derived by the read-time walk - not what the broker says. */
+  balance: MoneyAmount;
+  /** `closing_balance - balance`: what the book failed to account for.
+   * Null when no closing balance was entered that day. */
+  variance: MoneyAmount | null;
+}
+
+export interface MoneyJournalTotals {
+  days_recorded: number;
+  trades_recorded: number;
+  deposits: MoneyAmount;
+  withdrawals: MoneyAmount;
+  trades_pl: MoneyAmount;
+  wins: number;
+  losses: number;
+  best_trade: MoneyAmount | null;
+  worst_trade: MoneyAmount | null;
+}
+
+export interface MoneyJournalResponse {
+  start_date: string;
+  end_date: string;
+  /** False when no opening balance exists at or before the range: the
+   * figures are a running total, not an account balance, and the UI must
+   * say so rather than printing them as money in an account. */
+  anchored: boolean;
+  opening_balance: MoneyAmount;
+  closing_balance: MoneyAmount;
+  days: MoneyDayResponse[];
+  totals: MoneyJournalTotals;
+}
+
+export interface MoneyDayUpsertRequest {
+  entry_date: string;
+  opening_balance?: MoneyAmount | null;
+  deposit?: MoneyAmount;
+  withdrawal?: MoneyAmount;
+  closing_balance?: MoneyAmount | null;
+  note?: string | null;
+}
+
+export interface MoneyTradeUpsertRequest {
+  trade_date: string;
+  symbol: string;
+  direction: "buy" | "sell";
+  lot_size?: string | null;
+  risk_amount?: MoneyAmount | null;
+  profit_loss: MoneyAmount;
+  note?: string | null;
+}

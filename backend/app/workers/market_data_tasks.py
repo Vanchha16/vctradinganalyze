@@ -183,6 +183,20 @@ def collect_market_data_task(timeframe_value: str) -> None:
 _CANDLE_CLOSE_SCHEDULES: dict[Timeframe, crontab] = {
     Timeframe.H1: crontab(minute="1"),
     Timeframe.M15: crontab(minute="1,16,31,46"),
+    #: ADR-180 - D1 just after the day really ends. A free-running 24h
+    #: interval put the daily collection at 09:44 UTC (production,
+    #: 2026-09), so the bar for day D was first stored *while forming* and
+    #: only refreshed at 09:44 the next day: every decision between 00:00
+    #: and 09:44 read that forming snapshot as a completed day (measured:
+    #: D1 2026-09-18 closed 4380.74 in the database against 4377.25
+    #: final). Twelve Data's XAUUSD day labelled D runs 21:00 UTC (summer)
+    #: / 20:00 (winter) the previous day to the same hour on D - verified
+    #: by rebuilding D1 from H1, exact to 0.000. Minute 1 of hour 21 is
+    #: therefore just after the close in summer and an hour after it in
+    #: winter, in both cases well before a decision may use the bar (the
+    #: closed-candle rule releases it at 00:00), and it stays one request
+    #: a day. H1 and H4 keep their existing schedules.
+    Timeframe.D1: crontab(minute="1", hour="21"),
 }
 
 

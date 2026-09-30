@@ -1,5 +1,7 @@
 from collections.abc import Generator
-from datetime import timedelta
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 
 import pytest
 from celery.schedules import crontab
@@ -13,7 +15,11 @@ from app.models.enums import MarketType, Timeframe
 from app.models.indicator_result import IndicatorResult
 from app.models.price_candle import PriceCandle
 from app.models.smc_event import SMCEvent
-from app.repositories.price_candle_repository import PriceCandleRepository
+from app.repositories.price_candle_repository import (
+    PriceCandleRepository,
+    use_closed_candles_only,
+)
+from app.services.market_data.providers.base import ProviderCapabilities, RawCandle
 from app.workers import market_data_tasks
 
 _TABLES = [Asset.__table__, PriceCandle.__table__, IndicatorResult.__table__, SMCEvent.__table__]
@@ -250,3 +256,98 @@ def test_recommended_override_stays_within_twelve_data_daily_cap() -> None:
 
     assert projected <= 800  # Twelve Data free-tier daily cap
     assert schedule[Timeframe.M1] == 150.0
+
+
+# --- ADR-180: a completed D1 candle must hold its final values ---
+
+
+def test_d1_is_collected_just_after_the_day_closes() -> None:
+    """A free-running 24h interval collected D1 at 09:44 UTC on production,
+    so the bar for day D was first stored while still forming and only
+    refreshed 24h later - every decision between 00:00 and 09:44 read that
+    forming snapshot as a completed day."""
+    schedule = market_data_tasks.register_market_data_schedule()
+
+    d1 = schedule["collect-market-data-d1"]["schedule"]
+    assert isinstance(d1, crontab)
+    assert (d1.minute, d1.hour) == ({1}, {21})
+    # H1 and H4 keep what they had, and the daily quota is unchanged.
+    assert schedule["collect-market-data-h4"]["schedule"] == (
+        market_data_tasks.BEAT_SCHEDULE_SECONDS[Timeframe.H4]
+    )
+    h1 = schedule["collect-market-data-h1"]["schedule"]
+    assert isinstance(h1, crontab) and h1.minute == {1}
+    assert market_data_tasks.projected_daily_requests_per_asset() == pytest.approx(751.18, abs=0.01)
+
+
+def test_a_completed_d1_candle_reads_its_final_values_not_the_forming_snapshot(
+    session_factory: sessionmaker[Session], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The exact production case (D1 2026-09-18): stored at 09:44 while the
+    day was still forming, close 4380.74, against 4377.25 final."""
+    day = datetime(2026, 9, 18, tzinfo=UTC)
+    with session_factory() as session:
+        asset = Asset(symbol="XAUUSD", name="Gold", market_type=MarketType.METAL)
+        session.add(asset)
+        session.flush()
+        session.add(
+            PriceCandle(
+                asset_id=asset.id,
+                timeframe=Timeframe.D1,
+                timestamp=day,
+                open=Decimal("4341.82692"),
+                high=Decimal("4399.21898"),
+                low=Decimal("4335.00954"),
+                close=Decimal("4380.74294"),  # the forming snapshot
+            )
+        )
+        session.commit()
+
+    final = RawCandle(
+        symbol="XAUUSD",
+        timeframe=Timeframe.D1,
+        timestamp=day,
+        open=4341.82692,
+        high=4399.21898,
+        low=4335.00954,
+        close=4377.24525,  # what the day actually closed at
+        volume=None,
+    )
+    monkeypatch.setattr(
+        market_data_tasks, "get_market_data_providers", lambda: [_StubProvider([final])]
+    )
+
+    # The 21:01 run of the same day, after the day has really closed.
+    market_data_tasks.collect_market_data_task(Timeframe.D1.value)
+
+    with session_factory() as session:
+        # A decision the next morning, reading completed candles only.
+        use_closed_candles_only(session, datetime(2026, 9, 19, 0, 3, tzinfo=UTC))
+        asset_id = session.query(Asset).one().id
+        latest = PriceCandleRepository(session).get_latest(asset_id, Timeframe.D1)
+
+    assert latest is not None
+    assert latest.timestamp.replace(tzinfo=UTC) == day
+    assert latest.close == Decimal("4377.24525")
+
+
+@dataclass
+class _StubProvider:
+    """Minimal provider: returns the candles it was given, for any window."""
+
+    candles: list[RawCandle]
+    name: str = "stub"
+
+    def get_candles(
+        self, symbol: str, timeframe: Timeframe, start: datetime, end: datetime
+    ) -> list[RawCandle]:
+        return self.candles
+
+    def health_check(self) -> bool:
+        return True
+
+    def capabilities(self) -> ProviderCapabilities:
+        return ProviderCapabilities(
+            supported_timeframes=frozenset(Timeframe),
+            supported_market_types=frozenset(MarketType),
+        )

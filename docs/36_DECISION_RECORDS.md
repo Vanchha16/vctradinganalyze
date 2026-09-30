@@ -11647,6 +11647,89 @@ Alternatives Considered
 
 ---
 
+# ADR-180
+
+Title
+
+Signals Are Decided on Completed Candles Only
+
+Status
+
+Accepted (2026-09-19) - built, not yet deployed
+
+Context
+
+The market-data collector stores the candle that is still forming:
+Twelve Data returns it, and the upsert keeps it up to date until it
+closes. Every engine in the signal pipeline reads the newest stored
+candles, so a signal could be decided on a candle that had only just
+opened. Production's own rows show it: 750 XAUUSD H1 candles were first
+stored before they closed (until ADR-166 moved H1 collection to minute 1,
+they were stored at minute 44 of the forming hour), and 11 signal runs at
+minute 3 between 2026-09-10 and 2026-09-17 had a 1-3-minute-old H1 candle
+as their newest bar. A forming candle's close is not a close; a BBMA
+retest, a break of structure or a band touch "seen" on it may not exist
+when the candle ends.
+
+Found while specifying the bbma-v1 backtest. The operator ruled it a
+data-correctness bug, not a strategy variant: fix it for live and replay
+the same rule.
+
+Decision
+
+- `use_closed_candles_only(session, moment)`: every candle read through
+  that session (`get_latest`, `list_recent`, `list_range`) returns only
+  candles whose period had ended by `moment` (open time + the timeframe's
+  length <= moment). Set on the session because every engine builds its
+  own repository from it.
+- Set by the scheduled H1/M5 signal generation, the manual
+  `POST /signals/generate/{symbol}`, and the confirmation task (an M1
+  break of structure is judged on completed M1 candles).
+- Not set by collection (its upsert must still find the forming row),
+  monitoring (a forming candle's high/low did trade, so fills and exits
+  still use it) or charts and on-demand analysis pages.
+- The historical replay sets the same rule at its replay clock.
+
+**Closed is not the same as final, so D1 is now collected just after the day
+ends.** A candle can be closed and still hold the values it had while
+forming, if nothing re-fetched it. D1 ran on a free-running 24-hour interval,
+which on production had settled at 09:44 UTC: the bar for day D was first
+stored at 09:44 *that day*, while forming, and refreshed only at 09:44 the
+next day. Measured over the downloaded history, **7,120 of 20,272 hourly runs
+(35.1%) read a D1 candle whose stored values were not final - every run
+between 00:00 and 09:44 - with differences up to 247.84**; production's own
+D1 for 2026-09-18 held close 4380.74 against 4377.25 final. Twelve Data's
+XAUUSD day labelled D runs from 21:00 UTC (summer) / 20:00 (winter) on D-1 to
+the same hour on D, verified by rebuilding D1 from H1 candles (exact to
+0.000). D1 therefore moves to `crontab(minute=1, hour=21)` - just after the
+close in summer, an hour after it in winter, and in both cases well before
+the closed-candle rule releases the bar at 00:00. Same one request a day; H1
+and H4 keep the schedules they had. Re-measured on the same history under the
+new time: **0 of 20,472 runs read a stale D1 candle.**
+
+Consequences
+
+- A signal at minute 3 is decided on the H1 candle that closed 3 minutes
+  earlier. If that candle has not been collected yet, the newest completed
+  one is older, and the BBMA freshness window (last 4 candles) counts from
+  it.
+- SMC is recomputed from the candles it is given on every call, so its
+  results in the signal path follow the rule; records it writes from other
+  callers do not feed signal decisions.
+- Confirmation may come up to a minute later than before, on the M1
+  candle's real close.
+- H1 and H4 can still hold a stale closed candle in the same way, though far
+  more rarely: their collection runs every hour / four hours, so a candle is
+  normally re-fetched within one period (10 stale candles were found in
+  production's whole H1/H4/D1 history, all before the H1 schedule moved to
+  minute 1). Left alone deliberately - the operator asked for the D1 fix
+  only, and widening it is a separate decision.
+- A provider may also revise a candle after the fact (Twelve Data removed a
+  4379.85 spike from 2026-08-15 21:00 that production had already stored).
+  Nothing here detects that; it is recorded, not fixed.
+
+---
+
 # Review Policy
 
 Review ADRs:

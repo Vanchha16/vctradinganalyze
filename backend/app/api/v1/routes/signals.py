@@ -3,9 +3,10 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
+from sqlalchemy.orm import Session
 
 from app.api.v1.routes.market_data import get_asset_or_404
-from app.dependencies import get_current_user
+from app.dependencies import get_current_user, get_db
 from app.dependencies.market_data import get_asset_repository
 from app.dependencies.rbac import require_super_admin
 from app.dependencies.signal import (
@@ -21,6 +22,7 @@ from app.models.signal import Signal
 from app.models.signal_bookmark import SignalBookmark
 from app.models.user import User
 from app.repositories.asset_repository import AssetRepository
+from app.repositories.price_candle_repository import use_closed_candles_only
 from app.repositories.signal_bookmark_repository import SignalBookmarkRepository
 from app.repositories.signal_repository import SignalRepository
 from app.schemas.signal import (
@@ -94,10 +96,15 @@ async def generate_signal(
     timeframe: Timeframe,
     current_user: Annotated[User, Depends(get_current_user)],
     engine: Annotated[SignalEngine, Depends(get_signal_engine)],
+    db: Annotated[Session, Depends(get_db)],
 ) -> SignalGenerationResponse:
     """docs/51 §6 (ADR-089) - on-demand generation, mirrors
     `POST /analysis/ai/{symbol}`'s pattern. `signal` is `null` when the
     underlying recommendation is WAIT (ADR-086)."""
+    # A signal is decided on completed candles only, as the scheduled job
+    # does. `db` is the same request-scoped session the engine's
+    # repositories were built from, so this reaches all of them.
+    use_closed_candles_only(db, datetime.now(UTC))
     result = engine.generate(asset, timeframe)
     # ADR-166: a DRAFT is not published yet - Telegram and the live "created"
     # event go out from the confirmation task once M15 confirms it.

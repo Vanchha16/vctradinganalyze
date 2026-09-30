@@ -25,7 +25,10 @@ from app.models.enums import SignalStatus, Timeframe
 from app.repositories.asset_repository import AssetRepository
 from app.repositories.economic_event_repository import EconomicEventRepository
 from app.repositories.news_sentiment_repository import NewsSentimentRepository
-from app.repositories.price_candle_repository import PriceCandleRepository
+from app.repositories.price_candle_repository import (
+    PriceCandleRepository,
+    use_closed_candles_only,
+)
 from app.repositories.signal_repository import SignalRepository
 from app.services.signal.status_resolver import effective_status
 from app.workers.celery_app import celery_app
@@ -145,6 +148,9 @@ def _generate_for_timeframe(timeframe: Timeframe) -> None:
     """
     session = SessionLocal()
     try:
+        # Decide on completed candles only: the newest stored candle can be
+        # the one still forming.
+        use_closed_candles_only(session, datetime.now(UTC))
         technical_analysis_engine = get_technical_analysis_engine(session)
         smc_engine = get_smc_engine(session)
         market_regime_engine = get_market_regime_engine(

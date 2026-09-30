@@ -24,7 +24,10 @@ from app.models.asset import Asset
 from app.models.enums import SignalStatus, Timeframe
 from app.models.signal import Signal
 from app.repositories.asset_repository import AssetRepository
-from app.repositories.price_candle_repository import PriceCandleRepository
+from app.repositories.price_candle_repository import (
+    PriceCandleRepository,
+    use_closed_candles_only,
+)
 from app.repositories.signal_repository import SignalRepository
 from app.services import signal_confirmation_service
 from app.services.signal.status_resolver import effective_status
@@ -195,13 +198,17 @@ def confirm_pending_signals(
 def confirm_pending_signals_task() -> None:
     session = SessionLocal()
     try:
+        now = datetime.now(UTC)
+        # A break of structure is confirmed on completed candles only - a
+        # forming M1 candle's close is not yet a close.
+        use_closed_candles_only(session, now)
         confirm_pending_signals(
             SignalRepository(session),
             PriceCandleRepository(session),
             AssetRepository(session),
             get_smc_engine(session),
             session,
-            datetime.now(UTC),
+            now,
         )
     finally:
         session.close()

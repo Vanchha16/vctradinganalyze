@@ -509,8 +509,9 @@ def test_rule_based_smc_v2_signals_are_not_counted_in_a_confidence_band(
 ) -> None:
     """smc-ict-crt-v2 design A (ADR-185) is rule-based too, as the website
     already shows (`frontend/lib/signal-confidence.ts`). Its stored 0 must
-    join v1 in the rule-based row, not the "<60" band."""
-    _signal(engine, confidence=56.18, strategy="breakout")
+    join v1 in the rule-based row, not the "<60" band. The scored strategy
+    also stores 0 here, so only the strategy name can tell them apart."""
+    _signal(engine, confidence=0.0, strategy="breakout")
     _signal(engine, confidence=0.0, strategy="smc_ict_crt_v1")
     _signal(engine, confidence=0.0, strategy="smc_ict_crt_v2_a")
     _signal(engine, confidence=0.0, strategy="smc_ict_crt_v2_a")

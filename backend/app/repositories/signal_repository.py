@@ -275,7 +275,7 @@ class SignalRepository(BaseRepository[Signal]):
         epoch: datetime,
         bands: Sequence[tuple[str, float, float]],
         *,
-        unscored: tuple[Sequence[str], str] | None = None,
+        unscored: tuple[tuple[str, ...], str] | None = None,
     ) -> Sequence[Row[tuple[Any, ...]]]:
         """The same numbers grouped into `(label, lower, upper)` confidence
         bands - lower inclusive, upper exclusive, in the order given.

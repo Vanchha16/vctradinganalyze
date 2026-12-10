@@ -21,6 +21,7 @@ from app.schemas.admin_performance import (
 )
 from app.services.signal_confirmation_service import REPLACED_REASON
 from app.services.smc_crt.execution_safety import SMC_STRATEGY_NAME
+from app.services.smc_crt_v2.rules import STRATEGY_NAME as SMC_V2_STRATEGY_NAME
 
 _ZERO = Decimal("0")
 
@@ -39,9 +40,12 @@ CONFIDENCE_BANDS: tuple[tuple[str, float, float], ...] = (
     ("70-79", 70.0, 80.0),
     ("80+", 80.0, 100.01),
 )
-#: smc-ict-crt-v1 signals have no confidence score (stored as 0, meaning
-#: "not applicable"): their own row, never part of the "<60" band.
+#: smc-ict-crt-v1 and v2 design A (ADR-185) signals have no confidence score
+#: (stored as 0, meaning "not applicable"): their own row, never part of the
+#: "<60" band. Same set as the website's `RULE_BASED_STRATEGIES`
+#: (`frontend/lib/signal-confidence.ts`).
 RULE_BASED_BAND = "N/A / Rule-based"
+RULE_BASED_STRATEGIES: tuple[str, ...] = (SMC_STRATEGY_NAME, SMC_V2_STRATEGY_NAME)
 
 #: ADR-168's comparison, stated rather than guessed at. See
 #: `SignalRepository.count_replaced`.
@@ -108,7 +112,7 @@ class SignalPerformanceService:
             by_signal_type=self._breakdown(Signal.signal_type, epoch),
             by_confidence=self._rows(
                 self._signals.performance_by_confidence(
-                    epoch, CONFIDENCE_BANDS, unscored=(SMC_STRATEGY_NAME, RULE_BASED_BAND)
+                    epoch, CONFIDENCE_BANDS, unscored=(RULE_BASED_STRATEGIES, RULE_BASED_BAND)
                 )
             ),
             risk_review=self._rows(self._signals.risk_review_outcomes(epoch)),

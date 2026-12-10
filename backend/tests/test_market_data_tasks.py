@@ -203,7 +203,10 @@ def test_the_cap_never_shortens_a_longer_normal_window() -> None:
 def test_the_task_fetches_each_asset_from_its_own_newest_candle(
     session_factory: sessionmaker[Session], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    stale = datetime(2026, 11, 5, 2, 0, tzinfo=UTC)
+    # Relative to the real clock the task itself reads: a fixed date drifts
+    # past the 7-day catch-up cap and the start gets clamped (red from
+    # 2026-11-12 on). Two days behind is well inside the cap.
+    stale = (datetime.now(UTC) - timedelta(days=2)).replace(minute=0, second=0, microsecond=0)
     with session_factory() as session:
         behind = Asset(symbol="XAUUSD", name="Gold", market_type=MarketType.METAL)
         current = Asset(symbol="EURUSD", name="Euro", market_type=MarketType.FOREX)

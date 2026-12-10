@@ -275,7 +275,7 @@ class SignalRepository(BaseRepository[Signal]):
         epoch: datetime,
         bands: Sequence[tuple[str, float, float]],
         *,
-        unscored: tuple[str, str] | None = None,
+        unscored: tuple[tuple[str, ...], str] | None = None,
     ) -> Sequence[Row[tuple[Any, ...]]]:
         """The same numbers grouped into `(label, lower, upper)` confidence
         bands - lower inclusive, upper exclusive, in the order given.
@@ -284,14 +284,14 @@ class SignalRepository(BaseRepository[Signal]):
         badly-specified band list visible instead of quietly dropping
         trades out of a breakdown that still looks complete.
 
-        `unscored` = `(strategy, label)`: a strategy with no confidence score
-        at all (its stored 0 means "not applicable") gets its own row under
-        `label` instead of being counted in the lowest band.
+        `unscored` = `(strategies, label)`: strategies with no confidence
+        score at all (their stored 0 means "not applicable") get one shared
+        row under `label` instead of being counted in the lowest band.
         """
-        branches = []
+        branches: list[tuple[ColumnElement[bool], str]] = []
         if unscored is not None:
-            strategy, label = unscored
-            branches.append((Signal.strategy == strategy, label))
+            strategies, label = unscored
+            branches.append((Signal.strategy.in_(strategies), label))
         branches += [
             (and_(Signal.confidence >= lower, Signal.confidence < upper), label)
             for label, lower, upper in bands

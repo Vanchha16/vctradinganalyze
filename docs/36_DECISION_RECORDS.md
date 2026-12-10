@@ -12398,3 +12398,79 @@ Alternatives Rejected
   wrong.
 - **Storing the alert marker in a new table.** A migration for one flag
   per asset that is safe to lose.
+
+# ADR-189
+
+Title
+
+Confidence Is Shown as an Evidence Score, Not a Percentage
+
+Status
+
+Proposed - 2026-12-10, awaiting the operator's decision. Presentation only:
+no score, weight, threshold, gate or stored value changes.
+
+Context
+
+- `Signal.confidence` and `AIAnalysis.confidence_score` come from
+  `AnalysisConfidenceEngine`: a hand-weighted sum of how far the engines
+  agree (docs/45 section 7). Its weights and level bands are "starting-point
+  thresholds ... not tuned against real outcomes" (docs/45 section 6).
+- It is shown to users as a percentage ("78%", a gauge filled to 78, "78%
+  confidence", Telegram "Confidence : 78%"). People read that as a 78% chance
+  the trade works. Nothing supports that reading.
+- ADR-174's hand query (28 fills) suggested win rate falls as confidence
+  rises. An exploratory check on a year of AI-engine replay trades on Exness
+  gold (research/ai_engine_v1/runs/year_exness, about 840 closed trades in
+  four overlapping variants) found no relation: correlation of confidence
+  with trade R between -0.08 and 0.00 in every variant, and the 70+ band
+  never the best (report/20261210-signal-confidence-debate-report.md).
+  That data was already used, so it decides nothing about gates; it is
+  enough to stop presenting the score as odds.
+- Rule-based strategies (smc-ict-crt-v1, v2 design A) have no score and are
+  already shown as "Rule-based" (branch fix/v2-confidence-band).
+
+Decision
+
+- Wherever a person sees the analysis confidence, it is shown as an
+  **evidence score level**, never a percentage:
+  - label "Evidence score", value the existing `ConfidenceLevel` (docs/45
+    section 6): Very high / High / Moderate / Low / Very low;
+  - a short note on first use: "How strongly the analysis engines agree.
+    Not a probability; not yet validated against trade results.";
+  - the raw 0-100 number stays visible to super admins only (admin
+    performance page, ADR-174), where it is studied.
+- Surfaces: signal card and signal page, AI analysis summary gauge, market
+  detail panel, the XAUUSD analysis dialog, and the Telegram trade-setup
+  field (`message_sections.confidence_text`). The market-regime card's
+  confidence (`RegimeConfidenceEngine`, ADR-049) is a different score and
+  is out of scope.
+- The level comes from the backend's `confidence_level` where the response
+  carries it. Where it does not (`SignalResponse` carries only the number),
+  the response gains `confidence_level`, computed by the backend's own
+  `_LEVEL_BANDS`; the frontend never reimplements the bands.
+- Rule-based signals keep "Rule-based".
+
+Consequences
+
+- No signal, gate, ranking or stored value changes; only wording and one
+  derived response field. Reversible by reverting the presentation.
+- Users lose a precise-looking number that had no measured meaning.
+- A real win probability can return only through a separate ADR, after a
+  pre-registered calibration study passes on an untouched time holdout
+  (at least 200 resolved trades with at least 50 wins and 50 losses, Brier
+  score better than the base rate with a 95% block-bootstrap interval
+  above zero, prespecified reliability), with expected net R shown beside it.
+- The three places the score acts on decisions (20 points of the strategy
+  score, trend following's >= 65 requirement, the AI engine's WAIT on
+  LOW/VERY_LOW) are unchanged here; they are judged by a registered shadow
+  comparison and changed, if at all, by their own ADR.
+
+Alternatives Rejected
+
+- **Keep the percentage with a disclaimer.** A large "78%" outweighs small
+  print; the misleading part is the number itself.
+- **Invert or retune the score now.** That would fit the 28-fill sample or
+  the already-used replay year.
+- **Hide confidence entirely.** The level still tells a user whether the
+  engines agreed or conflicted, which is true and useful.

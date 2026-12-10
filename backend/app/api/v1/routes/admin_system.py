@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from app.core.client_ip import get_client_ip
 from app.dependencies.admin import get_admin_system_service
 from app.dependencies.market_data import get_asset_repository
-from app.dependencies.rbac import require_admin
+from app.dependencies.rbac import Permission, require_permission
 from app.exceptions import ResourceNotFoundException
 from app.models.enums import OrderStatus, SignalStatus
 from app.models.user import User
@@ -37,7 +37,7 @@ _Service = Annotated[AdminSystemService, Depends(get_admin_system_service)]
 
 @router.get("/signals", response_model=SignalListResponse)
 async def list_admin_signals(
-    actor: Annotated[User, Depends(require_admin)],
+    actor: Annotated[User, Depends(require_permission(Permission.SIGNALS_READ))],
     service: _Service,
     asset_repository: Annotated[AssetRepository, Depends(get_asset_repository)],
     symbol: Annotated[str | None, Query()] = None,
@@ -87,7 +87,7 @@ async def list_admin_signals(
 
 @router.get("/orders", response_model=BrokerOrderListResponse)
 async def list_admin_broker_orders(
-    actor: Annotated[User, Depends(require_admin)],
+    actor: Annotated[User, Depends(require_permission(Permission.SYSTEM_READ))],
     service: _Service,
     status: Annotated[OrderStatus | None, Query()] = None,
     page: Annotated[int, Query(ge=1)] = 1,
@@ -102,7 +102,7 @@ async def list_admin_broker_orders(
 
 @router.get("/system", response_model=AdminSystemStatusResponse)
 async def get_admin_system_status(
-    actor: Annotated[User, Depends(require_admin)],
+    actor: Annotated[User, Depends(require_permission(Permission.SYSTEM_READ))],
     service: _Service,
 ) -> AdminSystemStatusResponse:
     return service.get_system_status()
@@ -110,7 +110,7 @@ async def get_admin_system_status(
 
 @router.get("/analytics", response_model=AdminAnalyticsResponse)
 async def get_admin_analytics(
-    actor: Annotated[User, Depends(require_admin)],
+    actor: Annotated[User, Depends(require_permission(Permission.SYSTEM_READ))],
     service: _Service,
 ) -> AdminAnalyticsResponse:
     return service.get_analytics()
@@ -119,7 +119,7 @@ async def get_admin_analytics(
 @router.post("/news", response_model=NewsRefreshResponse)
 async def refresh_news(
     request: Request,
-    actor: Annotated[User, Depends(require_admin)],
+    actor: Annotated[User, Depends(require_permission(Permission.SYSTEM_MAINTENANCE))],
     service: _Service,
 ) -> NewsRefreshResponse:
     """docs/58 §3.2 - calls the same `NewsIngestionPipeline` the Celery
@@ -133,7 +133,7 @@ async def refresh_news(
 async def run_maintenance(
     body: MaintenanceActionRequest,
     request: Request,
-    actor: Annotated[User, Depends(require_admin)],
+    actor: Annotated[User, Depends(require_permission(Permission.SYSTEM_MAINTENANCE))],
     service: _Service,
 ) -> MaintenanceActionResponse:
     """Scoped to exactly `refresh_news`/`refresh_calendar` (ADR-117) - any

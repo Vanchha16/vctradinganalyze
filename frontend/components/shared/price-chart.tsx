@@ -94,6 +94,7 @@ export function PriceChart({
   onTimeframeChange,
   isLoading,
   showIndicators = false,
+  liveCandle = null,
 }: {
   candles: LatestCandleResponse[];
   overlays?: PriceLineOverlay[];
@@ -102,12 +103,8 @@ export function PriceChart({
   timeframe: Timeframe;
   onTimeframeChange: (timeframe: Timeframe) => void;
   isLoading?: boolean;
-  //: Adds RSI(14)/MACD(12,26,9) sub-panes below the candlestick pane,
-  //: computed client-side from `candles` (no backend indicator-series
-  //: endpoint exists - `IndicatorResultResponse` only exposes the latest
-  //: snapshot value, not a time series). Defaults off so the other three
-  //: `PriceChart` call sites keep their current fixed height/layout.
   showIndicators?: boolean;
+  liveCandle?: { timestamp: string; open: number; high: number; low: number; close: number } | null;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
@@ -280,6 +277,22 @@ export function PriceChart({
     );
     chartRef.current.timeScale().fitContent();
   }, [candles]);
+
+  // Push real-time candle tick updates to candlestick series
+  useEffect(() => {
+    if (!liveCandle || !seriesRef.current) return;
+    try {
+      seriesRef.current.update({
+        time: (new Date(liveCandle.timestamp).getTime() / 1000) as UTCTimestamp,
+        open: Number(liveCandle.open),
+        high: Number(liveCandle.high),
+        low: Number(liveCandle.low),
+        close: Number(liveCandle.close),
+      });
+    } catch {
+      // Ignore tick if preceding data not yet loaded
+    }
+  }, [liveCandle]);
 
   // Push RSI/MACD data into the indicator panes whenever it changes.
   useEffect(() => {

@@ -13,6 +13,7 @@ import { useAiAnalysisHistory } from "@/hooks/use-ai-analysis-history";
 import { useAssetDetail } from "@/hooks/use-asset-detail";
 import { useCandles } from "@/hooks/use-candles";
 import { useLatestCandle } from "@/hooks/use-latest-candle";
+import { useRealtimePrices } from "@/hooks/use-realtime-prices";
 import { formatEnumLabel, formatPrice, formatRelativeTime } from "@/lib/format";
 import type { Timeframe } from "@/services/types";
 
@@ -33,6 +34,7 @@ export function MarketDetailPanel({ symbol }: { symbol: string | null }) {
   const candlesQuery = useCandles(symbol, timeframe, 200);
   const latestQuery = useLatestCandle(symbol, timeframe);
   const aiHistoryQuery = useAiAnalysisHistory({ symbol: symbol ?? undefined, limit: 1 });
+  const { latestCandleTick } = useRealtimePrices({ symbol, timeframe });
 
   if (!symbol || !assetQuery.data) {
     return (
@@ -64,6 +66,7 @@ export function MarketDetailPanel({ symbol }: { symbol: string | null }) {
             timeframe={timeframe}
             onTimeframeChange={setTimeframe}
             isLoading={candlesQuery.isLoading}
+            liveCandle={latestCandleTick}
           />
         </div>
         <div className="grid grid-cols-2 gap-px border-t border-border bg-border/60">

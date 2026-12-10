@@ -92,6 +92,11 @@ export default function AdminSystemHealthPage() {
                 <Badge variant={systemStatusVariant(systemQuery.data.redis)}>
                   Redis: {formatEnumLabel(systemQuery.data.redis)}
                 </Badge>
+                {systemQuery.data.celery ? (
+                  <Badge variant={systemQuery.data.celery.status === "ok" ? "success" : "warning"}>
+                    Celery Tasks in Queue: {systemQuery.data.celery.queue_depth}
+                  </Badge>
+                ) : null}
               </div>
             </Panel>
 
@@ -113,12 +118,12 @@ export default function AdminSystemHealthPage() {
             <div className="mt-4">
               <Panel>
                 <PanelHeader
-                  title="Ingestion Health"
-                  subtitle="News and Economic Calendar - provider, mock usage, last run"
+                  title="Pipeline & Background Worker Health"
+                  subtitle="Ingestion pipelines, task queues, and mock provider telemetry"
                 />
                 <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2">
                   <IngestionHealthCard
-                    label="News"
+                    label="News Ingestion"
                     icon={Newspaper}
                     health={systemQuery.data.news}
                   />

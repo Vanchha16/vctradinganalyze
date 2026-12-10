@@ -18,6 +18,7 @@ import { PageContainer } from "@/features/dashboard/components/page-container";
 import { useAssetDetail } from "@/hooks/use-asset-detail";
 import { useCandles } from "@/hooks/use-candles";
 import { useLatestCandle } from "@/hooks/use-latest-candle";
+import { useRealtimePrices } from "@/hooks/use-realtime-prices";
 import { useSmcAnalysis } from "@/hooks/use-smc-analysis";
 import { useTechnicalAnalysis } from "@/hooks/use-technical-analysis";
 import { formatEnumLabel, formatPrice } from "@/lib/format";
@@ -35,6 +36,7 @@ export default function MarketDetailPage() {
   const latestQuery = useLatestCandle(symbol, timeframe);
   const technicalQuery = useTechnicalAnalysis(symbol, timeframe);
   const smcQuery = useSmcAnalysis(symbol, timeframe);
+  const { latestCandleTick } = useRealtimePrices({ symbol, timeframe });
 
   function toggleOverlay(kind: SmcOverlayKind) {
     setEnabledOverlays((prev) => {
@@ -107,6 +109,7 @@ export default function MarketDetailPage() {
                   onTimeframeChange={setTimeframe}
                   isLoading={candlesQuery.isLoading}
                   showIndicators
+                  liveCandle={latestCandleTick}
                 />
               )}
             </div>

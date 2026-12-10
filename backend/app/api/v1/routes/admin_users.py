@@ -14,7 +14,7 @@ from fastapi import APIRouter, Depends, Query, Request
 
 from app.core.client_ip import get_client_ip
 from app.dependencies.admin import get_admin_user_service
-from app.dependencies.rbac import require_admin, require_super_admin
+from app.dependencies.rbac import Permission, require_permission
 from app.models.enums import UserRole
 from app.models.user import User
 from app.schemas.admin import (
@@ -37,7 +37,7 @@ _Service = Annotated[AdminUserService, Depends(get_admin_user_service)]
 
 @router.get("", response_model=AdminUserListResponse)
 async def list_users(
-    actor: Annotated[User, Depends(require_admin)],
+    actor: Annotated[User, Depends(require_permission(Permission.USERS_READ))],
     service: _Service,
     search: Annotated[str | None, Query()] = None,
     role: Annotated[UserRole | None, Query()] = None,
@@ -70,7 +70,7 @@ async def list_users(
 async def create_user(
     payload: AdminUserCreateRequest,
     request: Request,
-    actor: Annotated[User, Depends(require_admin)],
+    actor: Annotated[User, Depends(require_permission(Permission.USERS_WRITE))],
     service: _Service,
 ) -> AdminUserCreateResponse:
     user, temporary_password = service.create_user(
@@ -91,7 +91,7 @@ async def create_user(
 @router.get("/{user_id}", response_model=AdminUserDetailResponse)
 async def get_user(
     user_id: UUID,
-    actor: Annotated[User, Depends(require_admin)],
+    actor: Annotated[User, Depends(require_permission(Permission.USERS_READ))],
     service: _Service,
 ) -> AdminUserDetailResponse:
     user, active_session_count = service.get_user_detail(actor, user_id)
@@ -106,7 +106,7 @@ async def update_user(
     user_id: UUID,
     payload: AdminUserUpdateRequest,
     request: Request,
-    actor: Annotated[User, Depends(require_admin)],
+    actor: Annotated[User, Depends(require_permission(Permission.USERS_WRITE))],
     service: _Service,
 ) -> AdminUserResponse:
     user = service.update_user(
@@ -124,7 +124,7 @@ async def update_user(
 async def delete_user(
     user_id: UUID,
     request: Request,
-    actor: Annotated[User, Depends(require_admin)],
+    actor: Annotated[User, Depends(require_permission(Permission.USERS_DELETE))],
     service: _Service,
 ) -> None:
     service.delete_user(actor, user_id, ip_address=get_client_ip(request))
@@ -134,7 +134,7 @@ async def delete_user(
 async def reset_password(
     user_id: UUID,
     request: Request,
-    actor: Annotated[User, Depends(require_admin)],
+    actor: Annotated[User, Depends(require_permission(Permission.USERS_WRITE))],
     service: _Service,
 ) -> AdminPasswordResetResponse:
     temporary_password = service.reset_password(actor, user_id, ip_address=get_client_ip(request))
@@ -146,7 +146,7 @@ async def set_status(
     user_id: UUID,
     payload: AdminUserStatusUpdateRequest,
     request: Request,
-    actor: Annotated[User, Depends(require_admin)],
+    actor: Annotated[User, Depends(require_permission(Permission.USERS_WRITE))],
     service: _Service,
 ) -> AdminUserResponse:
     user = service.set_status(
@@ -160,10 +160,10 @@ async def change_role(
     user_id: UUID,
     payload: AdminUserRoleUpdateRequest,
     request: Request,
-    actor: Annotated[User, Depends(require_super_admin)],
+    actor: Annotated[User, Depends(require_permission(Permission.ROLES_MANAGE))],
     service: _Service,
 ) -> AdminUserResponse:
-    """`require_super_admin` (not `require_admin`) - role changes are
+    """`ROLES_MANAGE` (Super Admin) - role changes are
     isolated to this endpoint specifically so the escalation guard has one
     enforcement point (docs/59 §6.2)."""
     user = service.change_role(

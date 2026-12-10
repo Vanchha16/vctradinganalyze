@@ -129,9 +129,16 @@ export interface IngestionHealthResponse {
   last_error: string | null;
 }
 
+export interface CeleryHealthResponse {
+  status: "ok" | "idle" | "down";
+  queue_depth: number;
+  active_queues: string[];
+}
+
 export interface AdminSystemStatusResponse {
   database: "ok" | "down";
   redis: "ok" | "down";
+  celery?: CeleryHealthResponse | null;
   signals_today: number;
   ai_analyses_today: number;
   news: IngestionHealthResponse;

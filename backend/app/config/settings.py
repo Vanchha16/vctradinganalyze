@@ -29,9 +29,16 @@ class Settings(BaseSettings):
     market_data_retry_max_attempts: int = 3
     market_data_retry_backoff_seconds: float = 1.0
     market_data_default_rate_limit_per_minute: float = 60.0
-    market_data_rate_limits_per_minute: dict[str, float] = {"mock": 6000.0, "twelve_data": 8.0}
+    market_data_rate_limits_per_minute: dict[str, float] = {
+        "mock": 6000.0,
+        "twelve_data": 8.0,
+        "binance": 1200.0,
+    }
     market_data_default_rate_limit_per_day: float | None = None
-    market_data_rate_limits_per_day: dict[str, float] = {"twelve_data": 800.0}
+    market_data_rate_limits_per_day: dict[str, float] = {
+        "twelve_data": 800.0,
+        "binance": 100000.0,
+    }
     # Phase 9H (ADR-140): the Beat interval used to just be each timeframe's
     # own duration, so M1 collected every 60s - 1,440 runs/day/asset alone,
     # blowing through Twelve Data's 800/day cap in ~4 hours and going dark
@@ -45,6 +52,9 @@ class Settings(BaseSettings):
     twelve_data_api_key: str = ""
     twelve_data_base_url: str = "https://api.twelvedata.com"
     twelve_data_timeout_seconds: float = 10.0
+
+    binance_base_url: str = "https://api.binance.com"
+    binance_timeout_seconds: float = 10.0
 
     news_providers: list[str] = ["mock"]
     # Cleanup (2026-08-07): was 300s (288 runs/day) - NewsAPI's free

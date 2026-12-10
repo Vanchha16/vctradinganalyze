@@ -14,12 +14,14 @@ import { ErrorCard } from "@/features/dashboard/components/error-card";
 import { PageContainer } from "@/features/dashboard/components/page-container";
 import { useGenerateSignal } from "@/hooks/use-generate-signal";
 import { useQueryFilters } from "@/hooks/use-query-filters";
+import { useRealtimeSignals } from "@/hooks/use-realtime-signals";
 import { useSignals } from "@/hooks/use-signals";
 import { toast } from "@/lib/toast";
 import { ApiError } from "@/services/api-client";
 import type { SignalStatus, Timeframe } from "@/services/types";
 import { EmptyState } from "@/components/shared/empty-state";
 import { TrendingUp } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 const DEFAULT_FILTERS: SignalFilters = { status: undefined, symbol: undefined };
 
@@ -28,6 +30,9 @@ export default function SignalsPage() {
   const searchParams = useSearchParams();
   const [symbol, setSymbol] = useState<string | null>(searchParams.get("symbol"));
   const [timeframe, setTimeframe] = useState<Timeframe>((searchParams.get("timeframe") as Timeframe) || "h1");
+
+  // Subscribe to real-time WebSocket push updates
+  const { realtimeStatus } = useRealtimeSignals();
 
   const signalsQuery = useSignals({
     status: filters.status as SignalStatus | undefined,
@@ -57,7 +62,28 @@ export default function SignalsPage() {
 
   return (
     <div>
-      <PageHeader title="Signals" description="AI-generated trade signals, derived from persisted analyses." />
+      <div className="flex flex-wrap items-center justify-between gap-4 px-4 pt-4 sm:px-6 lg:px-8">
+        <PageHeader title="Signals" description="AI-generated trade signals, derived from persisted analyses." />
+        <div className="flex items-center gap-2 rounded-full border border-border/40 bg-card/60 px-3 py-1 text-xs backdrop-blur">
+          <span className="relative flex h-2 w-2">
+            <span
+              className={cn(
+                "absolute inline-flex h-full w-full animate-ping rounded-full opacity-75",
+                realtimeStatus === "open" ? "bg-emerald-400" : "bg-amber-400",
+              )}
+            />
+            <span
+              className={cn(
+                "relative inline-flex h-2 w-2 rounded-full",
+                realtimeStatus === "open" ? "bg-emerald-500" : "bg-amber-500",
+              )}
+            />
+          </span>
+          <span className="font-mono text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+            {realtimeStatus === "open" ? "Real-time Push Active" : "Connecting Stream..."}
+          </span>
+        </div>
+      </div>
       <div className="flex flex-wrap items-end justify-between gap-4 px-4 pt-4 sm:px-6 lg:px-8">
         <SymbolTimeframePicker
           symbol={symbol}

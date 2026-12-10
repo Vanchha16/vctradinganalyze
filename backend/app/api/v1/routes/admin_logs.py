@@ -13,7 +13,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query
 
 from app.dependencies.admin import get_admin_audit_log_service
-from app.dependencies.rbac import require_admin
+from app.dependencies.rbac import Permission, require_permission
 from app.models.user import User
 from app.schemas.audit_log import AuditLogListResponse, AuditLogResponse
 from app.services.admin_audit_log_service import AdminAuditLogService
@@ -23,7 +23,7 @@ router = APIRouter(prefix="/admin/logs", tags=["admin"])
 
 @router.get("", response_model=AuditLogListResponse)
 async def list_audit_logs(
-    actor: Annotated[User, Depends(require_admin)],
+    actor: Annotated[User, Depends(require_permission(Permission.AUDIT_LOGS_READ))],
     service: Annotated[AdminAuditLogService, Depends(get_admin_audit_log_service)],
     user_id: Annotated[UUID | None, Query()] = None,
     action: Annotated[str | None, Query()] = None,

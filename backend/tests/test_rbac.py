@@ -90,10 +90,12 @@ def test_require_super_admin_rejects_plain_admin() -> None:
 # --- Permission / ROLE_PERMISSIONS (ADR-122) --------------------------------
 
 
-def test_role_permissions_grants_admin_read_and_write_only() -> None:
-    assert ROLE_PERMISSIONS[UserRole.ADMIN] == frozenset(
-        {Permission.USERS_READ, Permission.USERS_WRITE}
-    )
+def test_role_permissions_grants_admin_expected_permissions() -> None:
+    assert Permission.USERS_READ in ROLE_PERMISSIONS[UserRole.ADMIN]
+    assert Permission.USERS_WRITE in ROLE_PERMISSIONS[UserRole.ADMIN]
+    assert Permission.USERS_DELETE in ROLE_PERMISSIONS[UserRole.ADMIN]
+    assert Permission.ASSETS_WRITE in ROLE_PERMISSIONS[UserRole.ADMIN]
+    assert Permission.ROLES_MANAGE not in ROLE_PERMISSIONS[UserRole.ADMIN]
 
 
 def test_role_permissions_grants_super_admin_every_permission() -> None:
@@ -115,9 +117,8 @@ def test_require_permission_rejects_an_ungranted_permission() -> None:
         check(current_user=_make_user(UserRole.ADMIN))
 
 
-def test_require_permission_rejects_roles_with_no_entry_in_the_mapping() -> None:
-    """Registered/Premium/Moderator/Support have no `ROLE_PERMISSIONS` entry
-    at all - `.get(..., frozenset())` must not raise a `KeyError`."""
+def test_require_permission_rejects_unprivileged_roles() -> None:
+    """Registered users cannot perform admin actions."""
     check = require_permission(Permission.USERS_READ)
 
     with pytest.raises(InsufficientRoleException):

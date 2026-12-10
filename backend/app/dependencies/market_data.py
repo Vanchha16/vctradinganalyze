@@ -12,6 +12,7 @@ from app.repositories.price_candle_repository import PriceCandleRepository
 from app.services.market_data.candle_validator import CandleValidator
 from app.services.market_data.exceptions import ProviderConfigurationError
 from app.services.market_data.providers.base import MarketDataProvider
+from app.services.market_data.providers.binance import BinanceProvider
 from app.services.market_data.providers.mock import MockMarketDataProvider
 from app.services.market_data.providers.rate_limited import RateLimitedProvider
 from app.services.market_data.providers.twelve_data import TwelveDataProvider
@@ -31,9 +32,17 @@ def _build_twelve_data_provider() -> MarketDataProvider:
     )
 
 
+def _build_binance_provider() -> MarketDataProvider:
+    return BinanceProvider(
+        base_url=settings.binance_base_url,
+        timeout=settings.binance_timeout_seconds,
+    )
+
+
 _PROVIDER_FACTORIES: dict[str, Callable[[], MarketDataProvider]] = {
     "mock": MockMarketDataProvider,
     "twelve_data": _build_twelve_data_provider,
+    "binance": _build_binance_provider,
 }
 
 

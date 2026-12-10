@@ -30,6 +30,24 @@ class IngestionHealthResponse(BaseModel):
     last_error: str | None
 
 
+class CeleryHealthResponse(BaseModel):
+    """Observability for background workers and task queues."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "status": "ok",
+                "queue_depth": 0,
+                "active_queues": ["celery"],
+            }
+        }
+    )
+
+    status: Literal["ok", "idle", "down"]
+    queue_depth: int
+    active_queues: list[str]
+
+
 class AdminSystemStatusResponse(BaseModel):
     """`GET /admin/system` (docs/58 §3.2, ADR-116, ADR-130, ADR-139) -
     liveness of DB/Redis plus today's activity counts, not telemetry.
@@ -44,6 +62,11 @@ class AdminSystemStatusResponse(BaseModel):
             "example": {
                 "database": "ok",
                 "redis": "ok",
+                "celery": {
+                    "status": "ok",
+                    "queue_depth": 0,
+                    "active_queues": ["celery"],
+                },
                 "signals_today": 4,
                 "ai_analyses_today": 9,
                 "news": {
@@ -64,6 +87,7 @@ class AdminSystemStatusResponse(BaseModel):
 
     database: Literal["ok", "down"]
     redis: Literal["ok", "down"]
+    celery: CeleryHealthResponse | None = None
     signals_today: int
     ai_analyses_today: int
     news: IngestionHealthResponse

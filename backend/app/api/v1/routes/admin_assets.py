@@ -14,7 +14,7 @@ from fastapi import APIRouter, Depends, Query, Request
 
 from app.core.client_ip import get_client_ip
 from app.dependencies.admin import get_admin_asset_service
-from app.dependencies.rbac import require_admin
+from app.dependencies.rbac import Permission, require_permission
 from app.models.enums import MarketType
 from app.models.user import User
 from app.schemas.admin import AdminAssetCreateRequest, AdminAssetUpdateRequest
@@ -28,7 +28,7 @@ _Service = Annotated[AdminAssetService, Depends(get_admin_asset_service)]
 
 @router.get("", response_model=AssetListResponse)
 async def list_assets(
-    _actor: Annotated[User, Depends(require_admin)],
+    _actor: Annotated[User, Depends(require_permission(Permission.ASSETS_READ))],
     service: _Service,
     search: Annotated[str | None, Query()] = None,
     market_type: Annotated[MarketType | None, Query()] = None,
@@ -48,7 +48,7 @@ async def list_assets(
 async def create_asset(
     payload: AdminAssetCreateRequest,
     request: Request,
-    actor: Annotated[User, Depends(require_admin)],
+    actor: Annotated[User, Depends(require_permission(Permission.ASSETS_WRITE))],
     service: _Service,
 ) -> AssetResponse:
     asset = service.create_asset(
@@ -69,7 +69,7 @@ async def update_asset(
     asset_id: UUID,
     payload: AdminAssetUpdateRequest,
     request: Request,
-    actor: Annotated[User, Depends(require_admin)],
+    actor: Annotated[User, Depends(require_permission(Permission.ASSETS_WRITE))],
     service: _Service,
 ) -> AssetResponse:
     asset = service.update_asset(
@@ -90,7 +90,7 @@ async def update_asset(
 async def activate_asset(
     asset_id: UUID,
     request: Request,
-    actor: Annotated[User, Depends(require_admin)],
+    actor: Annotated[User, Depends(require_permission(Permission.ASSETS_WRITE))],
     service: _Service,
 ) -> AssetResponse:
     asset = service.activate(actor, asset_id, ip_address=get_client_ip(request))
@@ -101,7 +101,7 @@ async def activate_asset(
 async def deactivate_asset(
     asset_id: UUID,
     request: Request,
-    actor: Annotated[User, Depends(require_admin)],
+    actor: Annotated[User, Depends(require_permission(Permission.ASSETS_WRITE))],
     service: _Service,
 ) -> AssetResponse:
     asset = service.deactivate(actor, asset_id, ip_address=get_client_ip(request))

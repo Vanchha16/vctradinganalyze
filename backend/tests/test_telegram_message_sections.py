@@ -6,6 +6,8 @@ import uuid
 from datetime import UTC, datetime
 from decimal import Decimal
 
+import pytest
+
 from app.models.ai_analysis import AIAnalysis
 from app.models.asset import Asset
 from app.models.enums import MarketType, Recommendation, SignalStatus, SignalType, Timeframe
@@ -350,13 +352,14 @@ def test_render_risk_management_shows_the_strategy_that_analysed_the_signal() ->
     assert "🧭 Strategy : Trend Following" in text
 
 
-def test_a_rule_based_smc_signal_shows_na_confidence_not_zero_percent() -> None:
-    """smc-ict-crt-v1 has no confidence score; its stored 0 means "not
-    applicable" and must never read as "0%". Presentation only."""
+@pytest.mark.parametrize("strategy", ["smc_ict_crt_v1", "smc_ict_crt_v2_a"])
+def test_a_rule_based_smc_signal_shows_na_confidence_not_zero_percent(strategy: str) -> None:
+    """smc-ict-crt-v1 and v2 design A have no confidence score; the stored 0
+    means "not applicable" and must never read as "0%". Presentation only."""
     asset = _make_asset()
     analysis = _make_analysis(asset_id=asset.id)
     signal = _make_signal(analysis_id=analysis.id, asset_id=asset.id)
-    signal.strategy = "smc_ict_crt_v1"
+    signal.strategy = strategy
     signal.confidence = 0.0
 
     text = render_trade_setup(signal, asset)
